@@ -848,6 +848,21 @@ void vulkan_context::create_graphics_pipeline()
     VkShaderModule frag_module = create_shader_module(frag_shadercode);
 
     // code
+    // vertex
+    VkPipelineShaderStageCreateInfo vertshader_stage_info{};
+    vertshader_stage_info.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    vertshader_stage_info.stage = VK_SHADER_STAGE_VERTEX_BIT;
+    vertshader_stage_info.module = (vert_module);
+    vertshader_stage_info.pName = "main";
+
+    //
+    VkPipelineShaderStageCreateInfo fragshader_stage_info{};
+    fragshader_stage_info.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    fragshader_stage_info.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+    fragshader_stage_info.module = (frag_module);
+    fragshader_stage_info.pName = "main";
+
+    VkPipelineShaderStageCreateInfo shader_stages[] = {vertshader_stage_info, fragshader_stage_info};
 
     vkDestroyShaderModule(this->_device, vert_module, nullptr);
     vkDestroyShaderModule(this->_device, frag_module, nullptr);

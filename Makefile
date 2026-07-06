@@ -71,7 +71,13 @@ check:
 
 
 GLSLC := /usr/local/bin/glslc
-SHADERS := $(wildcard shaders/*.*)
+SHADERS := $(wildcard \
+	shaders/*.vert \
+	shaders/*.frag \
+	shaders/*.geom \
+	shaders/*.tesc \
+	shaders/*.tese \
+	shaders/*.comp)
 
 shaders:
 	@for shader in $(SHADERS); do \
