@@ -21,6 +21,7 @@
 #include <cstdint> // uint32_t
 #include <limits> // std::numeric_limits
 #include <algorithm> // std::clamp
+#include <fstream>
 #include "window.hpp"
 
 #define VK_ENABLE_BETA_EXTENSIONS
@@ -103,6 +104,10 @@ class vulkan_context
 
         // image views
         void create_image_views();
+
+        // graphics pipeline
+        void create_graphics_pipeline();
+        VkShaderModule create_shader_module(const std::vector<char>& buffer_code);
 
     private:
         window& _window;

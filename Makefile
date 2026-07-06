@@ -26,7 +26,7 @@ OBJS = $(SRCS:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
 
 # ---------- RULES ----------
 
-all: check $(NAME)
+all: check shaders $(NAME)
 
 $(NAME): $(OBJS)
 	$(CXX) $(CXXFLAGS) $(OBJS) -o $(NAME) $(LIBS)
@@ -37,6 +37,7 @@ $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp
 
 clean:
 	rm -rf $(OBJ_DIR)
+	rm -f shaders/*.spv
 
 fclean: clean
 	rm -f $(NAME)
@@ -68,4 +69,18 @@ check:
 
 	@echo "\033[1;32mall dependencies found ✔\033[0m"
 
-.PHONY: all clean fclean re
+
+GLSLC := /usr/local/bin/glslc
+SHADERS := $(wildcard shaders/*.*)
+
+shaders:
+	@for shader in $(SHADERS); do \
+		base=$$(basename "$$shader"); \
+		name=$${base%.*}; \
+		ext=$${base##*.}; \
+		out="shaders/$${name}_$${ext}.spv"; \
+		echo "[GLSLC] $$shader -> $$out"; \
+		$(GLSLC) "$$shader" -o "$$out"; \
+	done
+
+.PHONY: all check shaders clean fclean re

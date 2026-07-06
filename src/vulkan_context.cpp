@@ -39,6 +39,7 @@ void vulkan_context::init_vulkan()
     create_logical_device();
     create_swapchain();
     create_image_views();
+    create_graphics_pipeline();
 }
 
 
@@ -770,6 +771,86 @@ void vulkan_context::create_image_views()
             throw std::runtime_error("échec de la création d'une image view!");
         }
     }
+}
+
+// [GRAPHICS PIPELINE]
+/*
+   CPU
+    │
+    ▼
+Vertex Buffer
+    │
+    ▼
+Vertex Shader
+    │
+    ▼
+Primitive Assembly
+    │
+    ▼
+(Tessellation Control Shader) ← optionnel
+    │
+    ▼
+(Tessellation Evaluation Shader ← optionnel
+    │
+    ▼
+(Geometry Shader) ← optionnel
+    │
+    ▼
+Rasterizer
+    │
+    ▼
+Fragment Shader
+    │
+    ▼
+Color Blending
+    │
+    ▼
+Framebuffer
+    │
+    ▼
+Swapchain Image
+*/
+static std::vector<char> read_file(const std::string& filename)
+{
+    std::ifstream file(filename, std::ios::ate | std::ios::binary);
+
+    if (!file.is_open()) {
+        throw std::runtime_error(std::string {"échec de l'ouverture du fichier "} + filename + "!");
+    }
+    size_t file_size = (size_t) file.tellg();
+    std::vector<char> buffer(file_size);
+    file.seekg(0);
+    file.read(buffer.data(), file_size);
+    file.close();
+
+    return (buffer);
+}
+VkShaderModule vulkan_context::create_shader_module(const std::vector<char>& buffer_code)
+{
+    VkShaderModuleCreateInfo shadermodule_info{};
+    shadermodule_info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+    shadermodule_info.codeSize = buffer_code.size();
+    shadermodule_info.pCode = reinterpret_cast<const uint32_t*>(buffer_code.data());
+
+    VkShaderModule shader_module;
+    if (vkCreateShaderModule(this->_device, &shadermodule_info, nullptr, &shader_module) != VK_SUCCESS) {
+        throw std::runtime_error("échec de la création d'un module shader!");
+    }
+    return (shader_module);
+}
+void vulkan_context::create_graphics_pipeline()
+{
+    std::vector<char> vert_shadercode = read_file("shaders/vert.spv");
+    std::vector<char> frag_shadercode = read_file("shaders/frag.spv");
+    std::cout << "vert: " << vert_shadercode.size() << std::endl;
+
+    VkShaderModule vert_module = create_shader_module(vert_shadercode);
+    VkShaderModule frag_module = create_shader_module(frag_shadercode);
+
+    // code
+
+    vkDestroyShaderModule(this->_device, vert_module, nullptr);
+    vkDestroyShaderModule(this->_device, frag_module, nullptr);
 }
 
 
