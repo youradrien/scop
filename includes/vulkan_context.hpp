@@ -143,7 +143,7 @@ class vulkan_context
     
         // VkRenderPass _renderPass;
         // VkPipeline _pipeline;
-        // VkPipelineLayout _pipelineLayout;
+        VkPipelineLayout _pipeline_layout;
 
         // std::vector<VkFramebuffer> _framebuffers;
         // std::vector<VkCommandBuffer> _cmdBuffers;

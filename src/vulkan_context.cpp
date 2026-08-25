@@ -855,13 +855,117 @@ void vulkan_context::create_graphics_pipeline()
     vertshader_stage_info.module = (vert_module);
     vertshader_stage_info.pName = "main";
 
-    //
+    // frag
     VkPipelineShaderStageCreateInfo fragshader_stage_info{};
     fragshader_stage_info.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
     fragshader_stage_info.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
     fragshader_stage_info.module = (frag_module);
     fragshader_stage_info.pName = "main";
 
+    // vertex input
+    VkPipelineVertexInputStateCreateInfo vertex_input_info{};
+    vertex_input_info.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+    vertex_input_info.vertexBindingDescriptionCount = 0;
+    vertex_input_info.pVertexBindingDescriptions = nullptr; // optionnel
+    vertex_input_info.vertexAttributeDescriptionCount = 0;
+    vertex_input_info.pVertexAttributeDescriptions = nullptr; // optionnel
+
+    // input assembly
+    VkPipelineInputAssemblyStateCreateInfo input_assembly{};
+    input_assembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+    input_assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    input_assembly.primitiveRestartEnable = VK_FALSE;
+
+    // viewport
+    VkViewport viewport{};
+    viewport.x = 0.0f;
+    viewport.y = 0.0f;
+    viewport.width = (float) (this->_swapchain_extent).width;
+    viewport.height = (float) (this->_swapchain_extent).height;
+    viewport.minDepth = 0.0f;
+    viewport.maxDepth = 1.0f;
+
+    // cisor
+    VkRect2D scissor{};
+    scissor.offset = {0, 0};
+    scissor.extent = (this->_swapchain_extent);
+
+    // viewport state
+    VkPipelineViewportStateCreateInfo viewport_state{};
+    viewport_state.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+    viewport_state.viewportCount = 1;
+    viewport_state.pViewports = &viewport;
+    viewport_state.scissorCount = 1;
+    viewport_state.pScissors = &scissor;
+
+    // rasterizer
+    VkPipelineRasterizationStateCreateInfo rasterizer{};
+    rasterizer.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+    rasterizer.depthClampEnable = VK_FALSE;
+    rasterizer.rasterizerDiscardEnable = VK_FALSE;
+    rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
+    rasterizer.lineWidth = 1.0f;
+    rasterizer.cullMode = VK_CULL_MODE_BACK_BIT;
+    rasterizer.frontFace = VK_FRONT_FACE_CLOCKWISE;
+    rasterizer.depthBiasEnable = VK_FALSE;
+    rasterizer.depthBiasConstantFactor = 0.0f; // Optionnel
+    rasterizer.depthBiasClamp = 0.0f; // Optionnel
+    rasterizer.depthBiasSlopeFactor = 0.0f; // Optionnel
+
+    // multisampling
+    VkPipelineMultisampleStateCreateInfo multisampling{};
+    multisampling.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+    multisampling.sampleShadingEnable = VK_FALSE;
+    multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+    multisampling.minSampleShading = 1.0f; // Optionnel
+    multisampling.pSampleMask = nullptr; // Optionnel
+    multisampling.alphaToCoverageEnable = VK_FALSE; // Optionnel
+    multisampling.alphaToOneEnable = VK_FALSE; // Optionnel
+
+    //color blending
+    VkPipelineColorBlendAttachmentState colorblend_attachement{};
+    colorblend_attachement.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+    colorblend_attachement.blendEnable = VK_FALSE;
+    colorblend_attachement.srcColorBlendFactor = VK_BLEND_FACTOR_ONE; // Optionnel
+    colorblend_attachement.dstColorBlendFactor = VK_BLEND_FACTOR_ZERO; // Optionnel
+    colorblend_attachement.colorBlendOp = VK_BLEND_OP_ADD; // Optionnel
+    colorblend_attachement.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE; // Optionnel
+    colorblend_attachement.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO; // Optionnel
+    colorblend_attachement.alphaBlendOp = VK_BLEND_OP_ADD; // Optionnel
+
+    VkPipelineColorBlendStateCreateInfo color_blending{};
+    color_blending.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+    color_blending.logicOpEnable = VK_FALSE;
+    color_blending.logicOp = VK_LOGIC_OP_COPY; // Optionnel
+    color_blending.attachmentCount = 1;
+    color_blending.pAttachments = &(colorblend_attachement);
+    color_blending.blendConstants[0] = 0.0f; // Optionnel
+    color_blending.blendConstants[1] = 0.0f; // Optionnel
+    color_blending.blendConstants[2] = 0.0f; // Optionnel
+    color_blending.blendConstants[3] = 0.0f; // Optionnel
+    
+    // etats dynamiques
+    std::vector<VkDynamicState> dynamic_states = {
+        VK_DYNAMIC_STATE_VIEWPORT,
+        VK_DYNAMIC_STATE_LINE_WIDTH
+    };
+    VkPipelineDynamicStateCreateInfo dynamicState{};
+    dynamicState.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+    dynamicState.dynamicStateCount = static_cast<uint32_t>(dynamic_states.size());
+    dynamicState.pDynamicStates = dynamic_states.data();
+
+    // pipeline layout
+    VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
+    pipelineLayoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+    pipelineLayoutInfo.setLayoutCount = 0;            // Optionnel
+    pipelineLayoutInfo.pSetLayouts = nullptr;         // Optionnel
+    pipelineLayoutInfo.pushConstantRangeCount = 0;    // Optionnel
+    pipelineLayoutInfo.pPushConstantRanges = nullptr; // Optionnel
+
+    if (vkCreatePipelineLayout(this->_device, &pipelineLayoutInfo, nullptr, &(this->_pipeline_layout)) != VK_SUCCESS)
+    {
+        throw std::runtime_error("échec de la création du pipeline layout!");
+    }
     VkPipelineShaderStageCreateInfo shader_stages[] = {vertshader_stage_info, fragshader_stage_info};
 
     vkDestroyShaderModule(this->_device, vert_module, nullptr);
@@ -884,6 +988,14 @@ vulkan_context::~vulkan_context()
             }
             vkDestroyDevice(_device, nullptr);
             _device = VK_NULL_HANDLE;
+
+            if (_pipeline_layout != VK_NULL_HANDLE)
+                vkDestroyPipelineLayout(
+                    this->_device,
+                    this->_pipeline_layout,
+                    nullptr
+                );
+
         }
         if (this->_surface != VK_NULL_HANDLE)
         {
