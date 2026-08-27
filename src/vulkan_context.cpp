@@ -39,6 +39,7 @@ void vulkan_context::init_vulkan()
     create_logical_device();
     create_swapchain();
     create_image_views();
+    create_render_pass();
     create_graphics_pipeline();
 }
 
@@ -932,7 +933,7 @@ void vulkan_context::create_graphics_pipeline()
     colorblend_attachement.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE; // Optionnel
     colorblend_attachement.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO; // Optionnel
     colorblend_attachement.alphaBlendOp = VK_BLEND_OP_ADD; // Optionnel
-
+    // -
     VkPipelineColorBlendStateCreateInfo color_blending{};
     color_blending.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
     color_blending.logicOpEnable = VK_FALSE;
@@ -973,6 +974,44 @@ void vulkan_context::create_graphics_pipeline()
 }
 
 
+
+// RENDER PASS
+void vulkan_context::create_render_pass()
+{
+    VkAttachmentDescription color_attachment{};
+    color_attachment.format = (this->_swapchain_image_format);
+    color_attachment.samples = VK_SAMPLE_COUNT_1_BIT;
+    color_attachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    color_attachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    color_attachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    color_attachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    color_attachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    color_attachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+
+    VkAttachmentReference color_attachment_ref{};
+    color_attachment_ref.attachment = 0;
+    color_attachment_ref.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+
+    VkSubpassDescription subpass{};
+    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+    subpass.colorAttachmentCount = 1;
+    subpass.pColorAttachments = &(color_attachment_ref);
+
+    VkRenderPassCreateInfo render_pass_info{};
+    render_pass_info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
+    render_pass_info.attachmentCount = 1;
+    render_pass_info.pAttachments = &(color_attachment);
+    render_pass_info.subpassCount = 1;
+    render_pass_info.pSubpasses = &(subpass);
+
+    if (vkCreateRenderPass((this->_device), &render_pass_info, nullptr, &(this->_render_pass)) != VK_SUCCESS) {
+        throw std::runtime_error("échec de la création de la render pass!");
+    }
+}
+
+
+
+
 vulkan_context::~vulkan_context()
 {
     if(this->_instance)
@@ -986,8 +1025,6 @@ vulkan_context::~vulkan_context()
             for (auto img_view : this->_swapchain_imagesviews) {
                 vkDestroyImageView(this->_device, img_view, nullptr);
             }
-            vkDestroyDevice(_device, nullptr);
-            _device = VK_NULL_HANDLE;
 
             if (_pipeline_layout != VK_NULL_HANDLE)
                 vkDestroyPipelineLayout(
@@ -995,7 +1032,11 @@ vulkan_context::~vulkan_context()
                     this->_pipeline_layout,
                     nullptr
                 );
+            if(this->_render_pass != VK_NULL_HANDLE)
+                vkDestroyRenderPass(this->_device, this->_render_pass, nullptr);
 
+            vkDestroyDevice(_device, nullptr);
+            _device = VK_NULL_HANDLE;
         }
         if (this->_surface != VK_NULL_HANDLE)
         {

@@ -109,6 +109,9 @@ class vulkan_context
         void create_graphics_pipeline();
         VkShaderModule create_shader_module(const std::vector<char>& buffer_code);
 
+        // render pass
+        void create_render_pass();
+
     private:
         window& _window;
 
@@ -141,7 +144,7 @@ class vulkan_context
         std::vector<VkImage> _swapchain_images;
         std::vector<VkImageView> _swapchain_imagesviews;
     
-        // VkRenderPass _renderPass;
+        VkRenderPass _render_pass;
         // VkPipeline _pipeline;
         VkPipelineLayout _pipeline_layout;
 
