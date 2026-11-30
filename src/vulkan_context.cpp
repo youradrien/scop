@@ -41,6 +41,9 @@ void vulkan_context::init_vulkan()
     create_image_views();
     create_render_pass();
     create_graphics_pipeline();
+    create_framebuffers();
+    create_commandpool();
+    create_commandbuffers();
 }
 
 
@@ -289,8 +292,9 @@ void vulkan_context::create_instance()
 
 
 
-static VkResult CreateDebugUtilsMessengerEXT(
-    VkInstance instance,
+
+
+static VkResult CreateDebugUtilsMessengerEXT( VkInstance instance,
     const VkDebugUtilsMessengerCreateInfoEXT* create_info,
     const VkAllocationCallbacks* allocator,
     VkDebugUtilsMessengerEXT* messenger)
@@ -839,6 +843,45 @@ VkShaderModule vulkan_context::create_shader_module(const std::vector<char>& buf
     }
     return (shader_module);
 }
+
+
+
+// RENDER PASS
+void vulkan_context::create_render_pass()
+{
+    VkAttachmentDescription color_attachment{};
+    color_attachment.format = (this->_swapchain_image_format);
+    color_attachment.samples = VK_SAMPLE_COUNT_1_BIT;
+    color_attachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    color_attachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    color_attachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    color_attachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    color_attachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    color_attachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+
+    VkAttachmentReference color_attachment_ref{};
+    color_attachment_ref.attachment = 0;
+    color_attachment_ref.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+
+    VkSubpassDescription subpass{};
+    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+    subpass.colorAttachmentCount = 1;
+    subpass.pColorAttachments = &(color_attachment_ref);
+
+    VkRenderPassCreateInfo render_pass_info{};
+    render_pass_info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
+    render_pass_info.attachmentCount = 1;
+    render_pass_info.pAttachments = &(color_attachment);
+    render_pass_info.subpassCount = 1;
+    render_pass_info.pSubpasses = &(subpass);
+
+    if (vkCreateRenderPass((this->_device), &render_pass_info, nullptr, &(this->_render_pass)) != VK_SUCCESS) {
+        throw std::runtime_error("échec de la création de la render pass!");
+    }
+}
+
+
+
 void vulkan_context::create_graphics_pipeline()
 {
     std::vector<char> vert_shadercode = read_file("shaders/vert.spv");
@@ -971,45 +1014,125 @@ void vulkan_context::create_graphics_pipeline()
 
     vkDestroyShaderModule(this->_device, vert_module, nullptr);
     vkDestroyShaderModule(this->_device, frag_module, nullptr);
+
+    VkGraphicsPipelineCreateInfo pipeline_info{};
+    pipeline_info.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+    pipeline_info.stageCount = 2;
+    pipeline_info.pStages = (shader_stages);
+
+    pipeline_info.pVertexInputState = &(vertex_input_info);
+    pipeline_info.pInputAssemblyState = &(input_assembly);
+    pipeline_info.pViewportState = &(viewport_state);
+    pipeline_info.pRasterizationState = &(rasterizer);
+    pipeline_info.pMultisampleState = &(multisampling);
+    pipeline_info.pDepthStencilState = nullptr; // Optionnel
+    pipeline_info.pColorBlendState = &(color_blending);
+    pipeline_info.pDynamicState = nullptr; // Optionnel
+
+    pipeline_info.layout = this->_pipeline_layout;
+
+    pipeline_info.renderPass = this->_render_pass;
+    pipeline_info.subpass = 0;
+
+    pipeline_info.basePipelineHandle = VK_NULL_HANDLE;
+    pipeline_info.basePipelineIndex = -1;
+
+
+    if (vkCreateGraphicsPipelines(this->_device, VK_NULL_HANDLE, 1, &pipeline_info, nullptr, &this->_pipeline) != VK_SUCCESS) 
+    {
+        throw std::runtime_error("échec de la création de la pipeline graphique!");
+    }
+
 }
 
-
-
-// RENDER PASS
-void vulkan_context::create_render_pass()
+void vulkan_context::create_framebuffers()
 {
-    VkAttachmentDescription color_attachment{};
-    color_attachment.format = (this->_swapchain_image_format);
-    color_attachment.samples = VK_SAMPLE_COUNT_1_BIT;
-    color_attachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    color_attachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-    color_attachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-    color_attachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    color_attachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    color_attachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    _swapchain_framebuffers.resize(this->_swapchain_imagesviews.size());
 
-    VkAttachmentReference color_attachment_ref{};
-    color_attachment_ref.attachment = 0;
-    color_attachment_ref.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    for (size_t i = 0; i < this->_swapchain_imagesviews.size(); i++) 
+    {
+        VkImageView attachments[] = {
+            this->_swapchain_imagesviews[i]
+        };
 
-    VkSubpassDescription subpass{};
-    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
-    subpass.colorAttachmentCount = 1;
-    subpass.pColorAttachments = &(color_attachment_ref);
+        VkFramebufferCreateInfo framebuffer_info{};
+        framebuffer_info.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+        framebuffer_info.renderPass = _render_pass;
+        framebuffer_info.attachmentCount = 1;
+        framebuffer_info.pAttachments = attachments;
+        framebuffer_info.width = _swapchain_extent.width;
+        framebuffer_info.height = _swapchain_extent.height;
+        framebuffer_info.layers = 1;
 
-    VkRenderPassCreateInfo render_pass_info{};
-    render_pass_info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-    render_pass_info.attachmentCount = 1;
-    render_pass_info.pAttachments = &(color_attachment);
-    render_pass_info.subpassCount = 1;
-    render_pass_info.pSubpasses = &(subpass);
+        if (vkCreateFramebuffer(this->_device, &framebuffer_info, nullptr, &_swapchain_framebuffers[i]) != VK_SUCCESS) {
+            throw std::runtime_error("échec de la création d'un framebuffer!");
+        }
+    }
+}
 
-    if (vkCreateRenderPass((this->_device), &render_pass_info, nullptr, &(this->_render_pass)) != VK_SUCCESS) {
-        throw std::runtime_error("échec de la création de la render pass!");
+void vulkan_context::create_commandpool()
+{
+    queue_family_indices queueFamily_Indices = find_queue_families(_physical_device);
+
+    VkCommandPoolCreateInfo pool_info{};
+    pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+    pool_info.queueFamilyIndex = queueFamily_Indices.graphics_family;
+    pool_info.flags = 0; // Optionel
+
+    if (vkCreateCommandPool(_device, &pool_info, nullptr, &_command_pool) != VK_SUCCESS) {
+        throw std::runtime_error("échec de la création d'une command pool!");
     }
 }
 
 
+void vulkan_context::create_commandbuffers()
+{
+    _command_buffers.resize(_swapchain_framebuffers.size());
+
+    VkCommandBufferAllocateInfo alloc_info{};
+    alloc_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    alloc_info.commandPool = (_command_pool);
+    alloc_info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    alloc_info.commandBufferCount = (uint32_t) _command_buffers.size();
+
+    if (vkAllocateCommandBuffers(this->_device, &alloc_info, this->_command_buffers.data()) != VK_SUCCESS) {
+        throw std::runtime_error("échec de l'allocation de command buffers!");
+    }
+    for (size_t i = 0; i < _command_buffers.size(); i++)
+    {
+        VkCommandBufferBeginInfo begin_info{};
+        begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+        begin_info.flags = 0; // Optionnel
+        begin_info.pInheritanceInfo = nullptr; // Optionel
+
+        if (vkBeginCommandBuffer(_command_buffers[i], &begin_info) != VK_SUCCESS) {
+            throw std::runtime_error("erreur au début de l'enregistrement d'un command buffer!");
+        }
+
+        VkRenderPassBeginInfo renderPass_info{};
+        renderPass_info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+        renderPass_info.renderPass = this->_render_pass;
+        renderPass_info.framebuffer = _swapchain_framebuffers[i];
+
+        renderPass_info.renderArea.offset = {0, 0};
+        renderPass_info.renderArea.extent = this->_swapchain_extent;
+
+        VkClearValue clear_Color = {{{0.0f, 0.0f, 0.0f, 1.0f}}};
+        renderPass_info.clearValueCount = 1;
+        renderPass_info.pClearValues = &clear_Color;
+
+        vkCmdBeginRenderPass(_command_buffers[i], &renderPass_info, VK_SUBPASS_CONTENTS_INLINE);
+
+        vkCmdBindPipeline(_command_buffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, _pipeline);
+        vkCmdDraw(_command_buffers[i], 3, 1, 0, 0);
+
+        vkCmdEndRenderPass(_command_buffers[i]);
+
+        if (vkEndCommandBuffer(_command_buffers[i]) != VK_SUCCESS) {
+            throw std::runtime_error("échec de l'enregistrement d'un command buffer!");
+        }
+    }
+}
 
 
 vulkan_context::~vulkan_context()
@@ -1026,7 +1149,10 @@ vulkan_context::~vulkan_context()
                 vkDestroyImageView(this->_device, img_view, nullptr);
             }
 
-            if (_pipeline_layout != VK_NULL_HANDLE)
+            if(this->_pipeline != VK_NULL_HANDLE)
+                vkDestroyPipeline(this->_device, this->_pipeline, nullptr);
+
+            if (this->_pipeline_layout != VK_NULL_HANDLE)
                 vkDestroyPipelineLayout(
                     this->_device,
                     this->_pipeline_layout,
@@ -1034,6 +1160,12 @@ vulkan_context::~vulkan_context()
                 );
             if(this->_render_pass != VK_NULL_HANDLE)
                 vkDestroyRenderPass(this->_device, this->_render_pass, nullptr);
+
+            for (VkFramebuffer frame_buffer : this->_swapchain_framebuffers) {
+                vkDestroyFramebuffer(this->_device, frame_buffer, nullptr);
+            }
+
+            vkDestroyCommandPool(_device, _command_pool, nullptr);
 
             vkDestroyDevice(_device, nullptr);
             _device = VK_NULL_HANDLE;

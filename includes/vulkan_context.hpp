@@ -112,6 +112,13 @@ class vulkan_context
         // render pass
         void create_render_pass();
 
+        void create_framebuffers();
+
+        // command buffers
+        void create_commandpool();
+        void create_commandbuffers();
+
+
     private:
         window& _window;
 
@@ -121,13 +128,13 @@ class vulkan_context
         VkSurfaceKHR _surface;
 
         // validation layers (sdk) 
-        static const std::vector<const char*> validation_layers;
-        std::vector<VkLayerProperties> _available_layers;
+        static const std::vector<const char*>   validation_layers;
+        std::vector<VkLayerProperties>          _available_layers;
         // debugger
-        VkDebugUtilsMessengerEXT _debug_messenger;
+        VkDebugUtilsMessengerEXT    _debug_messenger;
 
         // gpu physique device
-        VkPhysicalDevice _physical_device = VK_NULL_HANDLE
+        VkPhysicalDevice            _physical_device = VK_NULL_HANDLE
         ;
         // logical device
         static const std::vector<const char*> device_extensions;
@@ -138,18 +145,18 @@ class vulkan_context
         VkQueue _present_queue;
 
         // swapchain
-        VkSwapchainKHR _swapchain;
-        VkExtent2D _swapchain_extent;
-        VkFormat _swapchain_image_format;
-        std::vector<VkImage> _swapchain_images;
+        VkSwapchainKHR      _swapchain;
+        VkExtent2D          _swapchain_extent;
+        VkFormat            _swapchain_image_format;
+        std::vector<VkImage>    _swapchain_images;
         std::vector<VkImageView> _swapchain_imagesviews;
     
-        VkRenderPass _render_pass;
-        // VkPipeline _pipeline;
-        VkPipelineLayout _pipeline_layout;
+        VkRenderPass        _render_pass;
+        VkPipelineLayout    _pipeline_layout;
+        VkPipeline          _pipeline;
 
-        // std::vector<VkFramebuffer> _framebuffers;
-        // std::vector<VkCommandBuffer> _cmdBuffers;
+        std::vector<VkFramebuffer> _swapchain_framebuffers;
 
-        // VkCommandPool _cmdPool;
+        VkCommandPool                   _command_pool;
+        std::vector<VkCommandBuffer>    _command_buffers;
 };
