@@ -35,7 +35,7 @@ $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp
 	@mkdir -p $(OBJ_DIR)
 	$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
 
-clean:
+clean: clean-shaders
 	rm -rf $(OBJ_DIR)
 	rm -f shaders/*.spv
 
@@ -70,23 +70,30 @@ check:
 	@echo "\033[1;32mall dependencies found ✔\033[0m"
 
 
-GLSLC := /usr/local/bin/glslc
-SHADERS := $(wildcard \
-	shaders/*.vert \
-	shaders/*.frag \
-	shaders/*.geom \
-	shaders/*.tesc \
-	shaders/*.tese \
-	shaders/*.comp)
 
-shaders:
-	@for shader in $(SHADERS); do \
-		base=$$(basename "$$shader"); \
-		name=$${base%.*}; \
-		ext=$${base##*.}; \
-		out="shaders/$${name}_$${ext}.spv"; \
-		echo "[GLSLC] $$shader -> $$out"; \
-		$(GLSLC) "$$shader" -o "$$out"; \
-	done
+GLSLC := /usr/local/bin/glslc
+
+SHADERS := $(wildcard \
+    shaders/*.vert \
+    shaders/*.frag \
+    shaders/*.geom)
+
+SPV := $(SHADERS:%=%.spv)
+
+.PHONY: shaders clean-shaders
+
+shaders: $(SPV)
+
+shaders/%.vert.spv: shaders/%.vert
+	$(GLSLC) $< -o $@
+
+shaders/%.frag.spv: shaders/%.frag
+	$(GLSLC) $< -o $@
+
+shaders/%.geom.spv: shaders/%.geom
+	$(GLSLC) $< -o $@
+
+clean-shaders:
+	rm -f $(SPV)
 
 .PHONY: all check shaders clean fclean re

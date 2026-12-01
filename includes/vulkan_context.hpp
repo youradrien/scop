@@ -117,8 +117,9 @@ class vulkan_context
         // command buffers
         void create_commandpool();
         void create_commandbuffers();
-
-
+        
+        void create_semaphore();
+        
     private:
         window& _window;
 
@@ -159,4 +160,7 @@ class vulkan_context
 
         VkCommandPool                   _command_pool;
         std::vector<VkCommandBuffer>    _command_buffers;
+
+        VkSemaphore     image_AvailableSemaphore;
+        VkSemaphore     render_FinishedSemaphore;
 };
