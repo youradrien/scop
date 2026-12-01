@@ -27,7 +27,7 @@ Scop::Scop(const std::string& objFile):
 void Scop::init()
 {
     this->_window = std::unique_ptr<window>(
-        new window(1280, 720, "scop")
+        new window(800, 600, "scop")
     );
     this->_vk = std::unique_ptr<vulkan_context>(
         new vulkan_context(*(this->_window))
@@ -41,7 +41,10 @@ void Scop::loop()
     {
         _window->pollEvents();
         _vk->draw_frame();
+
+        _vk->wait_idle();
     }
+
 }
 
 void Scop::run()

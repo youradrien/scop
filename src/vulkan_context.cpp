@@ -1158,6 +1158,9 @@ void vulkan_context::create_commandbuffers()
     }
 }
 
+
+
+
 void vulkan_context::create_semaphore()
 {
     VkSemaphoreCreateInfo semaphore_Info{};
@@ -1170,6 +1173,8 @@ void vulkan_context::create_semaphore()
         throw std::runtime_error("échec de la création des sémaphores!");
     }
 }
+
+
 
 void vulkan_context::draw_frame()
 {
@@ -1212,6 +1217,11 @@ void vulkan_context::draw_frame()
     present_Info.pResults = nullptr; // Optionnel
 
     vkQueuePresentKHR(this->_present_queue, &present_Info);
+}
+
+void vulkan_context::wait_idle()
+{
+    vkDeviceWaitIdle(this->_device);
 }
 
 vulkan_context::~vulkan_context()
