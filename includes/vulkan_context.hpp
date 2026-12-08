@@ -118,8 +118,9 @@ class vulkan_context
         void create_commandpool();
         void create_commandbuffers();
         
-        void create_semaphore();
-        
+        //void create_semaphore();
+        void create_SyncObjects();
+
     private:
         window& _window;
 
@@ -161,6 +162,15 @@ class vulkan_context
         VkCommandPool                   _command_pool;
         std::vector<VkCommandBuffer>    _command_buffers;
 
-        VkSemaphore     image_AvailableSemaphore;
-        VkSemaphore     render_FinishedSemaphore;
+
+        // VkSemaphore     image_AvailableSemaphore;
+        // VkSemaphore     render_FinishedSemaphore;
+
+        std::vector<VkSemaphore> image_AvailableSemaphores;
+        std::vector<VkSemaphore> render_FinishedSemaphores;
+        std::vector<VkFence> inFlight_Fences;
+        std::vector<VkFence> images_InFlight;
+        size_t current_Frame = 0;
+        const int MAX_FRAMES_IN_FLIGHT = 2;
+
 };

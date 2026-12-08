@@ -44,8 +44,8 @@ void vulkan_context::init_vulkan()
     create_framebuffers();
     create_commandpool();
     create_commandbuffers();
-    create_semaphore();
-    
+    create_SyncObjects();   // previously -> create_semaphore();
+
 }
 
 
@@ -1160,33 +1160,58 @@ void vulkan_context::create_commandbuffers()
 
 
 
-
-void vulkan_context::create_semaphore()
+//void vulkan_context::create_semaphore()
+void vulkan_context::create_SyncObjects()
 {
+
+    /*this->*/image_AvailableSemaphores.resize(MAX_FRAMES_IN_FLIGHT);
+    /*this->*/render_FinishedSemaphores.resize(MAX_FRAMES_IN_FLIGHT);
+    inFlight_Fences.resize(MAX_FRAMES_IN_FLIGHT);
+    images_InFlight.resize(_swapchain_images.size(), VK_NULL_HANDLE);
+
     VkSemaphoreCreateInfo semaphore_Info{};
     semaphore_Info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
 
-    if (vkCreateSemaphore(this->_device, &semaphore_Info, nullptr, &image_AvailableSemaphore) != VK_SUCCESS 
-        ||
-        vkCreateSemaphore(this->_device, &semaphore_Info, nullptr, &render_FinishedSemaphore) != VK_SUCCESS
-    ) {
-        throw std::runtime_error("échec de la création des sémaphores!");
+    VkFenceCreateInfo fence_Info{};
+    fence_Info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+    fence_Info.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+
+    for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+        if (vkCreateSemaphore(this->_device, &semaphore_Info, nullptr, &image_AvailableSemaphores[i]) != VK_SUCCESS 
+            || vkCreateSemaphore(_device, &semaphore_Info, nullptr, &render_FinishedSemaphores[i]) != VK_SUCCESS 
+            || vkCreateFence(_device, &fence_Info, nullptr, &inFlight_Fences[i]) != VK_SUCCESS
+        ) {
+            throw std::runtime_error("échec de la création des objets de synchronisation pour une frame!");
+        }
     }
 }
 
 
 
+
 void vulkan_context::draw_frame()
 {
+
     uint32_t image_Index;
+    vkWaitForFences(_device, 1, &inFlight_Fences[current_Frame], VK_TRUE, UINT64_MAX);
+    //vkResetFences(_device, 1, &inFlight_Fences[current_Frame]);
     vkAcquireNextImageKHR(
-        this->_device, this->_swapchain, UINT64_MAX, image_AvailableSemaphore, VK_NULL_HANDLE, &image_Index
+        this->_device, this->_swapchain, UINT64_MAX,  image_AvailableSemaphores[current_Frame], VK_NULL_HANDLE, &image_Index
     );
+
+    // vérifier si une frame précédente est en train d'utiliser cette image (il y a une fence à attendre)
+    if (images_InFlight[image_Index] != VK_NULL_HANDLE) {
+        vkWaitForFences(this->_device, 1, &images_InFlight[image_Index], VK_TRUE, UINT64_MAX);
+    }
+    // marque l'image comme étant à nouveau utilisée par cette frame
+    images_InFlight[image_Index] = inFlight_Fences[current_Frame];
 
     VkSubmitInfo submit_Info{};
     submit_Info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
 
-    VkSemaphore wait_Semaphores[] = {image_AvailableSemaphore};
+    //VkSemaphore wait_Semaphores[] = {image_AvailableSemaphore};
+    VkSemaphore wait_Semaphores[] = {image_AvailableSemaphores[current_Frame]};
+
     VkPipelineStageFlags wait_Stages[] = {VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};
     submit_Info.waitSemaphoreCount = 1;
     submit_Info.pWaitSemaphores = wait_Semaphores;
@@ -1195,11 +1220,15 @@ void vulkan_context::draw_frame()
     submit_Info.commandBufferCount = 1;
     submit_Info.pCommandBuffers = &this->_command_buffers[ (image_Index) ];
 
-    VkSemaphore signal_Semaphores[] = {render_FinishedSemaphore};
+    // VkSemaphore signal_Semaphores[] = {render_FinishedSemaphore};
+    VkSemaphore signal_Semaphores[] = {render_FinishedSemaphores[current_Frame]};
+
     submit_Info.signalSemaphoreCount = 1;
     submit_Info.pSignalSemaphores = signal_Semaphores;
 
-    if (vkQueueSubmit(this->_graphics_queue, 1, &submit_Info, VK_NULL_HANDLE) != VK_SUCCESS) {
+    //if (vkQueueSubmit(this->_graphics_queue, 1, &submit_Info, VK_NULL_HANDLE) != VK_SUCCESS) {
+    vkResetFences(_device, 1, &inFlight_Fences[current_Frame]);
+    if (vkQueueSubmit(this->_graphics_queue, 1, &submit_Info, inFlight_Fences[current_Frame]) != VK_SUCCESS) {
         throw std::runtime_error("échec de l'envoi d'un command buffer!");
     }
 
@@ -1217,12 +1246,20 @@ void vulkan_context::draw_frame()
     present_Info.pResults = nullptr; // Optionnel
 
     vkQueuePresentKHR(this->_present_queue, &present_Info);
+
+    vkQueueWaitIdle(this->_present_queue);
+
+    current_Frame = (current_Frame + 1) % MAX_FRAMES_IN_FLIGHT;
 }
+
+
 
 void vulkan_context::wait_idle()
 {
     vkDeviceWaitIdle(this->_device);
 }
+
+
 
 vulkan_context::~vulkan_context()
 {
@@ -1256,8 +1293,14 @@ vulkan_context::~vulkan_context()
 
             vkDestroyCommandPool(_device, _command_pool, nullptr);
 
-            vkDestroySemaphore(_device, image_AvailableSemaphore, nullptr);
-            vkDestroySemaphore(_device, render_FinishedSemaphore, nullptr);
+            //vkDestroySemaphore(_device, image_AvailableSemaphore, nullptr);
+            //vkDestroySemaphore(_device, render_FinishedSemaphore, nullptr);
+            for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
+            {
+                vkDestroySemaphore(_device, render_FinishedSemaphores[i], nullptr);
+                vkDestroySemaphore(_device, image_AvailableSemaphores[i], nullptr);
+                vkDestroyFence(_device, inFlight_Fences[i], nullptr);
+            }
 
             vkDestroyDevice(_device, nullptr);
             _device = VK_NULL_HANDLE;
