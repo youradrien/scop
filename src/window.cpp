@@ -11,6 +11,7 @@
 /* ************************************************************************** */
 
 #include "window.hpp"
+#include "vulkan_context.hpp"
 #include <stdexcept>
 
 window::window(uint32_t width, uint32_t height, const std::string& title):
@@ -38,14 +39,30 @@ window::window(uint32_t width, uint32_t height, const std::string& title):
         throw std::runtime_error("SDL_CreateWindow failed");
 }
 
-void window::pollEvents()
+void window::pollEvents(vulkan_context& _vulkan_context)
 {
     SDL_Event event;
 
+    // while (SDL_PollEvent(&event))
+    // {
+    //     if (event.type == SDL_QUIT)
+    //         _running = false;
+    // }
     while (SDL_PollEvent(&event))
     {
-        if (event.type == SDL_QUIT)
-            _running = false;
+        switch (event.type) {
+            case SDL_QUIT:
+                _running = false;
+                break;
+
+            case SDL_WINDOWEVENT:
+                if (event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
+                    //_framebuffer_Resized = true;
+                    _vulkan_context.notify_framebuffer_resized();
+
+                }
+                break;
+        }
     }
 }
 

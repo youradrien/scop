@@ -1195,9 +1195,15 @@ void vulkan_context::draw_frame()
     uint32_t image_Index;
     vkWaitForFences(_device, 1, &inFlight_Fences[current_Frame], VK_TRUE, UINT64_MAX);
     //vkResetFences(_device, 1, &inFlight_Fences[current_Frame]);
-    vkAcquireNextImageKHR(
+    VkResult result =  vkAcquireNextImageKHR(
         this->_device, this->_swapchain, UINT64_MAX,  image_AvailableSemaphores[current_Frame], VK_NULL_HANDLE, &image_Index
     );
+    if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+        recreate_swapchain();
+        return;
+    } else if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
+        throw std::runtime_error("échec de la présentation d'une image à la swap chain!");
+    }
 
     // vérifier si une frame précédente est en train d'utiliser cette image (il y a une fence à attendre)
     if (images_InFlight[image_Index] != VK_NULL_HANDLE) {
@@ -1209,7 +1215,6 @@ void vulkan_context::draw_frame()
     VkSubmitInfo submit_Info{};
     submit_Info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
 
-    //VkSemaphore wait_Semaphores[] = {image_AvailableSemaphore};
     VkSemaphore wait_Semaphores[] = {image_AvailableSemaphores[current_Frame]};
 
     VkPipelineStageFlags wait_Stages[] = {VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};
@@ -1220,7 +1225,6 @@ void vulkan_context::draw_frame()
     submit_Info.commandBufferCount = 1;
     submit_Info.pCommandBuffers = &this->_command_buffers[ (image_Index) ];
 
-    // VkSemaphore signal_Semaphores[] = {render_FinishedSemaphore};
     VkSemaphore signal_Semaphores[] = {render_FinishedSemaphores[current_Frame]};
 
     submit_Info.signalSemaphoreCount = 1;
@@ -1245,7 +1249,15 @@ void vulkan_context::draw_frame()
 
     present_Info.pResults = nullptr; // Optionnel
 
-    vkQueuePresentKHR(this->_present_queue, &present_Info);
+    result = vkQueuePresentKHR(this->_present_queue, &present_Info);
+
+    if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR || _framebuffer_Resized) {
+        this->_framebuffer_Resized = false;
+        recreate_swapchain();
+    } else if (result != VK_SUCCESS) {
+        throw std::runtime_error("échec de la présentation d'une image!");
+    }
+
 
     vkQueueWaitIdle(this->_present_queue);
 
@@ -1259,6 +1271,58 @@ void vulkan_context::wait_idle()
     vkDeviceWaitIdle(this->_device);
 }
 
+
+void vulkan_context::cleanup_swapchain()
+{
+    for (VkFramebuffer framebuffer : this->_swapchain_framebuffers) {
+        vkDestroyFramebuffer(this->_device, framebuffer, nullptr);
+    }
+
+    for (VkImageView image_View : _swapchain_imagesviews) {
+        vkDestroyImageView(_device, image_View, nullptr);
+    }
+    vkDestroySwapchainKHR(_device, _swapchain, nullptr);
+}
+
+
+void vulkan_context::recreate_swapchain()
+{
+    int width = 0;
+    int height = 0;
+
+    SDL_Vulkan_GetDrawableSize(_window.get(), &width, &height);
+
+    while (width == 0 || height == 0)
+    {
+        SDL_Event event;
+        SDL_WaitEvent(&event);
+
+        // traiter les événements en attente
+        if (event.type == SDL_QUIT)
+            return;
+        SDL_Vulkan_GetDrawableSize(_window.get(), &width, &height);
+    }
+
+    vkDeviceWaitIdle(this->_device);
+
+    // createSwapChain();
+    // createImageViews();
+    // createRenderPass();
+    // createGraphicsPipeline();
+    // createFramebuffers();
+    // createCommandBuffers();
+    create_swapchain();
+    create_image_views();
+    create_render_pass();
+    create_graphics_pipeline();
+    create_framebuffers();
+    create_commandbuffers();
+}
+
+void vulkan_context::notify_framebuffer_resized()
+{
+    _framebuffer_Resized = true;
+}
 
 
 vulkan_context::~vulkan_context()
@@ -1275,16 +1339,16 @@ vulkan_context::~vulkan_context()
                 vkDestroyImageView(this->_device, img_view, nullptr);
             }
 
-            if(this->_pipeline != VK_NULL_HANDLE)
+            //if(this->_pipeline != VK_NULL_HANDLE)
                 vkDestroyPipeline(this->_device, this->_pipeline, nullptr);
 
-            if (this->_pipeline_layout != VK_NULL_HANDLE)
+            //if (this->_pipeline_layout != VK_NULL_HANDLE)
                 vkDestroyPipelineLayout(
                     this->_device,
                     this->_pipeline_layout,
                     nullptr
                 );
-            if(this->_render_pass != VK_NULL_HANDLE)
+            //if(this->_render_pass != VK_NULL_HANDLE)
                 vkDestroyRenderPass(this->_device, this->_render_pass, nullptr);
 
             for (VkFramebuffer frame_buffer : this->_swapchain_framebuffers) {
@@ -1293,8 +1357,6 @@ vulkan_context::~vulkan_context()
 
             vkDestroyCommandPool(_device, _command_pool, nullptr);
 
-            //vkDestroySemaphore(_device, image_AvailableSemaphore, nullptr);
-            //vkDestroySemaphore(_device, render_FinishedSemaphore, nullptr);
             for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
             {
                 vkDestroySemaphore(_device, render_FinishedSemaphores[i], nullptr);

@@ -39,7 +39,7 @@ void Scop::loop()
 {
     while (_running && !_window->should_close())
     {
-        _window->pollEvents();
+        _window->pollEvents(*_vk);
         _vk->draw_frame();
 
         _vk->wait_idle();

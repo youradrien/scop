@@ -62,6 +62,7 @@ class vulkan_context
         void upload_mesh(const mesh& mesh);
         void draw_frame();
         void wait_idle();
+        void notify_framebuffer_resized();
 
     private:
         // init
@@ -121,6 +122,9 @@ class vulkan_context
         //void create_semaphore();
         void create_SyncObjects();
 
+        void recreate_swapchain();
+        void cleanup_swapchain();
+
     private:
         window& _window;
 
@@ -150,8 +154,8 @@ class vulkan_context
         VkSwapchainKHR      _swapchain;
         VkExtent2D          _swapchain_extent;
         VkFormat            _swapchain_image_format;
-        std::vector<VkImage>    _swapchain_images;
-        std::vector<VkImageView> _swapchain_imagesviews;
+        std::vector<VkImage>        _swapchain_images;
+        std::vector<VkImageView>    _swapchain_imagesviews;
     
         VkRenderPass        _render_pass;
         VkPipelineLayout    _pipeline_layout;
@@ -165,12 +169,13 @@ class vulkan_context
 
         // VkSemaphore     image_AvailableSemaphore;
         // VkSemaphore     render_FinishedSemaphore;
-
         std::vector<VkSemaphore> image_AvailableSemaphores;
         std::vector<VkSemaphore> render_FinishedSemaphores;
+
         std::vector<VkFence> inFlight_Fences;
         std::vector<VkFence> images_InFlight;
         size_t current_Frame = 0;
         const int MAX_FRAMES_IN_FLIGHT = 2;
-
+    
+        bool _framebuffer_Resized = false;
 };

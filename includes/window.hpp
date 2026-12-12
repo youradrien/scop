@@ -19,6 +19,7 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_vulkan.h>
 
+class vulkan_context;
 
 class window
 {
@@ -29,7 +30,8 @@ class window
         window(const window&) = delete;
         window& operator=(const window&) = delete;
 
-        void pollEvents();
+        //void pollEvents();
+        void pollEvents(vulkan_context& context);
 
         // getters
         SDL_Window* get() const;
